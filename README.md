@@ -8,11 +8,17 @@ is implemented and the 100k baseline has independent evaluation results, but
 the 500k run's checkpoint is currently inaccessible and independent 500k
 evaluation was not completed.
 
-![100k dqn episode](./assets/demos/dqn_median_episode.gif)
-<p align="center"><sub>100k DQN agent playing (median episode)</sub></p>
+<p align="center">
+  <img src="./assets/demos/dqn_median_episode.gif" alt="100k DQN episode" width="600">
+  <br>
+  <sub>100k DQN agent playing (median episode)</sub>
+</p>
 
-![random episode](./assets/demos/random_median_episode.gif)
-<p align="center"><sub>Random policy playing (median episode)</sub></p>
+<p align="center">
+  <img src="./assets/demos/random_median_episode.gif" alt="Random policy episode" width="600">
+  <br>
+  <sub>Random policy playing (median episode)</sub>
+</p>
 ## Objective
 
 Build and evaluate a plain DQN agent for `ALE/Breakout-v5`, covering
