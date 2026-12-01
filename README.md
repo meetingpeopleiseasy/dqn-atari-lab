@@ -9,13 +9,13 @@ the 500k run's checkpoint is currently inaccessible and independent 500k
 evaluation was not completed.
 
 <p align="center">
-  <img src="./assets/demos/dqn_median_episode.gif" alt="100k DQN episode" width="600">
+  <img src="./assets/demos/dqn_median_episode.gif" alt="100k DQN episode" width="200">
   <br>
   <sub>100k DQN agent playing (median episode)</sub>
 </p>
 
 <p align="center">
-  <img src="./assets/demos/random_median_episode.gif" alt="Random policy episode" width="600">
+  <img src="./assets/demos/random_median_episode.gif" alt="Random policy episode" width="200">
   <br>
   <sub>Random policy playing (median episode)</sub>
 </p>
