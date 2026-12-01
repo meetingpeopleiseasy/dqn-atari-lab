@@ -1,0 +1,5 @@
+# Development/testing dependencies.
+#
+# The test suite uses only the standard library `unittest` plus the runtime
+# dependencies above, so no extra packages are currently required.
+-r requirements.txt

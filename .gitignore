@@ -1,0 +1,68 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Test and tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Atari ROMs and game binaries (never commit ROMs)
+*.bin
+*.a26
+*.rom
+*.nes
+*.gba
+*.gbc
+Roms.tar.gz
+roms/
+
+# Local training checkpoints (do not commit model weights)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Large generated frame arrays: the existing random_breakout_frames.npz is
+# intentionally kept as evidence; uncomment the next line if you want to
+# exclude future large .npz files from git.
+# *.npz
+
+# Local ZIP archives
+*.zip
+*.tar.gz
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Python build artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+*.whl
+
+# Logs
+*.log
+
+# Environment variables (keep the .env.example template)
+.env
+.env.*
+!.env.example

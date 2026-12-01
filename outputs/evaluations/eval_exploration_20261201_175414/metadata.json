@@ -1,0 +1,39 @@
+{
+  "evaluation_id": "eval_exploration_20261201_175414",
+  "checkpoint_path": "/tmp/run_20261201_084446/checkpoints/weights_step_79699.pt",
+  "checkpoint_global_step": 79699,
+  "base_seed": 1234,
+  "evaluation_seeds": [
+    1234,
+    1235,
+    1236,
+    1237,
+    1238,
+    1239,
+    1240,
+    1241,
+    1242,
+    1243,
+    1244,
+    1245,
+    1246,
+    1247,
+    1248,
+    1249,
+    1250,
+    1251,
+    1252,
+    1253
+  ],
+  "epsilon_conditions": {
+    "dqn_eps0": 0.0,
+    "dqn_eps01": 0.1
+  },
+  "policy_rng_seeds": {
+    "dqn_eps0": 700001,
+    "dqn_eps01": 700002
+  },
+  "device": "cpu",
+  "torch_version": "2.15.0+cpu",
+  "gymnasium_version": "1.4.0"
+}

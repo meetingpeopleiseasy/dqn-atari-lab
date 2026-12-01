@@ -1,0 +1,15 @@
+{
+  "policy": "random",
+  "seed": 42,
+  "episode_length": 160,
+  "episode_reward": 1.0,
+  "terminated": true,
+  "truncated": false,
+  "safety_limit_reached": false,
+  "num_frames": 81,
+  "frame_shape": [
+    210,
+    160,
+    3
+  ]
+}

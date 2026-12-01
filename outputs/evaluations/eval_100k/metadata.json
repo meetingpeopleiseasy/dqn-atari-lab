@@ -1,0 +1,59 @@
+{
+  "evaluation_id": "eval_20261201_092634",
+  "evaluation_start_time": "2026-12-01 09:27:03",
+  "checkpoint_path": "/content/drive/MyDrive/dqn_runs/run_20261201_084446/checkpoints/weights_step_79699.pt",
+  "checkpoint_identifier": "weights_step_79699.pt",
+  "checkpoint_global_step": 79699,
+  "policy_types": [
+    "random",
+    "dqn"
+  ],
+  "environment_id": "ALE/Breakout-v5",
+  "environment_spec_kwargs": {
+    "game": "breakout",
+    "repeat_action_probability": 0.25,
+    "full_action_space": false,
+    "frameskip": 4,
+    "max_num_frames_per_episode": 108000,
+    "render_mode": null
+  },
+  "action_space": "Discrete(4)",
+  "observation_space": "Box(0, 255, (210, 160, 3), uint8)",
+  "image_size": [
+    84,
+    84
+  ],
+  "frame_stack_size": 4,
+  "evaluation_episodes": 20,
+  "base_seed": 1234,
+  "evaluation_seeds": [
+    1234,
+    1235,
+    1236,
+    1237,
+    1238,
+    1239,
+    1240,
+    1241,
+    1242,
+    1243,
+    1244,
+    1245,
+    1246,
+    1247,
+    1248,
+    1249,
+    1250,
+    1251,
+    1252,
+    1253
+  ],
+  "random_policy_seed": 1234,
+  "device": "cuda",
+  "std_ddof": 0,
+  "python_version": "3.13.16",
+  "gymnasium_version": "1.4.0",
+  "ale_py_version": "0.12.1",
+  "torch_version": "2.14.1+cu130",
+  "numpy_version": "2.4.6"
+}

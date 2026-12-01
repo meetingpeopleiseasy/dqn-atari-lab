@@ -1,0 +1,5 @@
+[project]
+name = "dqn-atari-lab"
+description = "Educational reproduction of DQN (Mnih et al., 2013) on Atari Breakout."
+requires-python = ">=3.10"
+readme = "README.md"

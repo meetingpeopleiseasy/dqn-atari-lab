@@ -1,0 +1,11 @@
+# Direct runtime dependencies.
+#
+# PyTorch is listed without a CUDA wheel: install the CPU or CUDA build for
+# your machine first (see README.md "Setup").
+torch
+numpy
+# Brings ale-py (imported as `ale_py`) and AutoROM (downloads Atari ROMs
+# after accepting the license).
+gymnasium[atari,accept-rom-license]
+imageio
+pillow

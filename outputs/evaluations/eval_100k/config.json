@@ -1,0 +1,28 @@
+{
+  "env_id": "ALE/Breakout-v5",
+  "image_size": [
+    84,
+    84
+  ],
+  "frame_stack_size": 4,
+  "replay_capacity": 100000,
+  "batch_size": 32,
+  "learning_rate": 0.0001,
+  "gamma": 0.99,
+  "epsilon_start": 1.0,
+  "epsilon_end": 0.1,
+  "epsilon_decay_steps": 100000,
+  "target_update_interval": 10000,
+  "log_interval": 1000,
+  "rolling_window": 100,
+  "checkpoint_interval": 100,
+  "save_replay_buffer": false,
+  "learning_starts": 10000,
+  "max_grad_norm": 10.0,
+  "reward_clipping": true,
+  "seed": 1234,
+  "device": "cuda",
+  "output_dir": "/content/drive/MyDrive/dqn_evaluations",
+  "max_steps": 100000,
+  "evaluation_episodes": 20
+}

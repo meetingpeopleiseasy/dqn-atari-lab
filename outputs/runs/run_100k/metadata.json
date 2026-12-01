@@ -1,0 +1,21 @@
+{
+  "python_version": "3.13.16",
+  "gymnasium_version": "1.4.0",
+  "ale_py_version": "0.12.1",
+  "torch_version": "2.14.1+cu130",
+  "numpy_version": "2.4.6",
+  "env_id": "ALE/Breakout-v5",
+  "env_spec_kwargs": {
+    "game": "breakout",
+    "repeat_action_probability": 0.25,
+    "full_action_space": false,
+    "frameskip": 4,
+    "max_num_frames_per_episode": 108000,
+    "render_mode": null
+  },
+  "action_space": "Discrete(4)",
+  "observation_space": "Box(0, 255, (210, 160, 3), uint8)",
+  "seed": 42,
+  "device": "cuda",
+  "start_time": "2026-12-01 08:44:46"
+}
