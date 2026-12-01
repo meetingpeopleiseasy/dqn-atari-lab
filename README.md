@@ -8,8 +8,8 @@ is implemented and the 100k baseline has independent evaluation results, but
 the 500k run's checkpoint is currently inaccessible and independent 500k
 evaluation was not completed.
 
-![100k dqn episode](https://raw.githubusercontent.com/dqn-atari-lab/assets/demos/dqn_median_episode.gif)
-![random episode](https://raw.githubusercontent.com/dqn-atari-lab/assets/demos/random_median_episode.gif)
+![100k dqn episode](./assets/demos/dqn_median_episode.gif)
+![random episode](./assets/demos/random_median_episode.gif)
 ## Objective
 
 Build and evaluate a plain DQN agent for `ALE/Breakout-v5`, covering
