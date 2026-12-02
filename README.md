@@ -71,14 +71,24 @@ high-dimensional perception problem with a standardized reward signal.
 
 The Bellman target, TD loss, and epsilon-greedy selection are:
 
-```text
-y_t = r_t + γ (1 − d_t) · max_{a'} Q_{θ^-}(s_{t+1}, a')
-L(θ) = E_{(s,a,r,s',d) ~ D} [ Huber( y − Q_θ(s,a) ) ]
-a_t = random action with probability ε_t; otherwise argmax_a Q_θ(s_t, a)
-```
+$$
+y_t = r_t + \gamma (1 - d_t) \cdot \max_{a'} Q_{\theta^-}(s_{t+1}, a')
+$$
 
-No Double DQN, Dueling DQN, or Prioritized Replay is implemented.
+$$
+L(\theta) = \mathbb{E}_{(s,a,r,s',d) \sim \mathcal{D}}
+\left[ \operatorname{Huber}\!\left( y_t - Q_\theta(s,a) \right) \right]
+$$
 
+$$
+a_t =
+\begin{cases}
+\text{random action}, & \text{with probability } \varepsilon_t \\[4pt]
+\arg\max_{a} Q_\theta(s_t, a), & \text{otherwise}
+\end{cases}
+$$
+
+> **Note:** Double DQN, Dueling DQN, and Prioritized Replay are **not** implemented.
 ## 4. Implementation
 
 - `src/dqn_atari/` — preprocessing, replay buffer, network, agent, training
