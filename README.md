@@ -30,30 +30,6 @@ agent outperformed a paired random baseline on all 20 seeds.
   </table>
 </p>
 
-<p align="center">
-  <table>
-    <tr>
-      <td align="center">
-        <img src="./results/eval_500k_life_restart/plots/reward_distribution.png" alt="Reward distribution" width="400">
-        <br>
-        <sub>Reward distribution (DQN vs Random)</sub>
-      </td>
-      <td align="center">
-        <img src="./results/eval_500k_life_restart/plots/policy_reward_comparison.png" alt="Policy reward comparison" width="400">
-        <br>
-        <sub>DQN vs Random per-seed reward</sub>
-      </td>
-    </tr>
-    <tr>
-      <td align="center">
-        <img src="./results/eval_500k_life_restart/plots/paired_differences.png" alt="Paired differences" width="400">
-        <br>
-        <sub>Paired per-seed differences (DQN - Random)</sub>
-      </td>
-    </tr>
-  </table>
-</p>
-
 ## 1. Project Overview
 
 This is a conditional reproduction of DQN on Atari Breakout, not a full
@@ -93,27 +69,13 @@ high-dimensional perception problem with a standardized reward signal.
   the Bellman target; `truncated` (time/step limit) does not.
 - Baseline: a Random policy using an independent seeded NumPy RNG.
 
-The Bellman target is
+The Bellman target, TD loss, and epsilon-greedy selection are:
 
-\[
-y_t = r_t + \gamma\,(1-d_t)\max_{a'} Q_{\theta^-}(s_{t+1}, a'),
-\]
-
-the TD loss is
-
-\[
-L(\theta)=\mathbb{E}_{(s,a,r,s',d)\sim\mathcal{D}}
-\left[\operatorname{Huber}\!\left(y-Q_\theta(s,a)\right)\right],
-\]
-
-and epsilon-greedy selection is
-
-\[
-a_t=\begin{cases}
-\text{random action}, & \text{with probability }\epsilon_t,\\
-\arg\max_a Q_\theta(s_t,a), & \text{otherwise}.
-\end{cases}
-\]
+```text
+y_t = r_t + γ (1 − d_t) · max_{a'} Q_{θ^-}(s_{t+1}, a')
+L(θ) = E_{(s,a,r,s',d) ~ D} [ Huber( y − Q_θ(s,a) ) ]
+a_t = random action with probability ε_t; otherwise argmax_a Q_θ(s_t, a)
+```
 
 No Double DQN, Dueling DQN, or Prioritized Replay is implemented.
 
@@ -203,6 +165,26 @@ The 95% interval is a descriptive paired bootstrap interval over n=20 paired
 seeds, not a claim of broad statistical significance. The result is
 conditional on the declared restart protocol and the limited sample.
 
+<p align="center">
+  <img src="./results/eval_500k_life_restart/plots/reward_distribution.png" alt="Reward distribution (DQN vs Random)" width="640">
+</p>
+
+**Reward distribution (DQN vs Random):** DQN rewards range from 9 to 30 and are
+consistently higher; Random rewards are concentrated at 0-4.
+
+<p align="center">
+  <img src="./results/eval_500k_life_restart/plots/policy_reward_comparison.png" alt="DQN vs Random per-seed reward" width="640">
+</p>
+
+**DQN vs Random per-seed reward:** DQN exceeds Random on every paired seed.
+
+<p align="center">
+  <img src="./results/eval_500k_life_restart/plots/paired_differences.png" alt="Paired per-seed differences (DQN - Random)" width="640">
+</p>
+
+**Paired per-seed differences (DQN - Random):** every difference is positive,
+so DQN wins all 20 seeds.
+
 ### Median episode selection
 
 Selected from the full original reward list (closest to median, ties broken by
@@ -216,8 +198,9 @@ original evaluation exactly (`video_replay_audit.csv`).
 
 ## 8. Visualizations
 
-All result figures and median-episode GIFs are embedded above and available in
-`results/eval_500k_life_restart/`.
+The median-episode GIFs are shown near the top of this README, and the three
+result figures are embedded in the Results section. All files are also
+available in `results/eval_500k_life_restart/`.
 
 ## 9. Limitations
 
