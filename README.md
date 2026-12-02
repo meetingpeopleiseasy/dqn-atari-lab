@@ -77,18 +77,21 @@ $$
 
 $$
 L(\theta) = \mathbb{E}_{(s,a,r,s',d) \sim \mathcal{D}}
-\left[ \operatorname{Huber}\!\left( y_t - Q_\theta(s,a) \right) \right]
+\left[ \text{Huber}\left( y_t - Q_\theta(s,a) \right) \right]
 $$
 
 $$
 a_t =
-\begin{cases}
-\text{random action}, & \text{with probability } \varepsilon_t \\[4pt]
-\arg\max_{a} Q_\theta(s_t, a), & \text{otherwise}
-\end{cases}
+\left\{
+\begin{array}{ll}
+\text{random action} & \text{with probability } \varepsilon_t \\
+\arg\max_a Q_\theta(s_t, a) & \text{otherwise}
+\end{array}
+\right.
 $$
 
 > **Note:** Double DQN, Dueling DQN, and Prioritized Replay are **not** implemented.
+
 ## 4. Implementation
 
 - `src/dqn_atari/` — preprocessing, replay buffer, network, agent, training
