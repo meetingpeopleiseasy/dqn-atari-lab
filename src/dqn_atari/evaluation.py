@@ -18,6 +18,10 @@ EpisodeResult = Dict[str, Any]
 INT64_MIN = -(2**63)
 INT64_MAX = 2**63 - 1
 
+# ALE/Breakout-v5 ``full_action_space=False`` action mapping:
+# 0 = NOOP, 1 = FIRE, 2 = RIGHT, 3 = LEFT.
+FIRE_ACTION = 1
+
 
 def build_evaluation_seeds(base_seed: int, episodes: int) -> List[int]:
     """Return ``[base_seed, base_seed+1, ..., base_seed+episodes-1]``.
@@ -132,6 +136,138 @@ def evaluate_policy(
         )
 
     return results
+
+
+def get_ale_lives(env: Any) -> int:
+    """Return the current ALE lives count, failing loudly if unavailable."""
+    unwrapped = getattr(env, "unwrapped", env)
+    ale = getattr(unwrapped, "ale", None)
+    if ale is None or not callable(getattr(ale, "lives", None)):
+        raise RuntimeError(
+            "The life-restart protocol requires env.unwrapped.ale.lives(); "
+            "this environment does not expose it."
+        )
+    lives = ale.lives()
+    if lives is None:
+        raise RuntimeError("env.unwrapped.ale.lives() returned None.")
+    return int(lives)
+
+
+def evaluate_policy_life_restart(
+    env: Any,
+    seeds: List[int],
+    policy_factory: Callable[[int], Callable[[np.ndarray], int]],
+    policy_name: str,
+    checkpoint_id: str = "",
+    stack_size: int = 4,
+    image_size: tuple[int, int] = (84, 84),
+    fire_action: int = FIRE_ACTION,
+) -> tuple[List[EpisodeResult], List[Dict[str, Any]]]:
+    """Evaluate a policy under the life-loss-triggered restart protocol.
+
+    Returns ``(results, restart_events)``. Every episode begins with exactly
+    one forced FIRE. After any policy action that strictly decreases lives
+    (``lives_after < lives_before``) without ``terminated`` or ``truncated``,
+    exactly one further forced FIRE is issued before control returns to the
+    policy. No fixed-interval FIRE is ever issued.
+    """
+    results: List[EpisodeResult] = []
+    restart_events: List[Dict[str, Any]] = []
+
+    for episode_index, seed in enumerate(seeds, start=1):
+        obs, _ = env.reset(seed=int(seed))
+
+        stack = FrameStack(stack_size=stack_size, frame_size=image_size)
+        stack.append(obs)
+
+        episode_reward = 0.0
+        episode_length = 0
+        policy_steps = 0
+        forced_fire_steps = 0
+        life_loss_count = 0
+        forced_restart_count = 0
+        terminated = False
+        truncated = False
+
+        # Initial forced FIRE (not counted as a life-loss restart).
+        obs, reward, terminated, truncated, _ = env.step(int(fire_action))
+        episode_reward += float(reward)
+        episode_length += 1
+        forced_fire_steps += 1
+        if not (terminated or truncated):
+            stack.append(obs)
+
+        policy = policy_factory(episode_index - 1)
+
+        while not (terminated or truncated):
+            lives_before = get_ale_lives(env)
+            action = policy(stack.state)
+            obs, reward, terminated, truncated, _ = env.step(action)
+            policy_steps += 1
+            episode_reward += float(reward)
+            episode_length += 1
+            lives_after = get_ale_lives(env)
+
+            if not (terminated or truncated):
+                stack.append(obs)
+
+            life_lost = lives_after < lives_before
+            if life_lost:
+                life_loss_count += 1
+
+            if life_lost and not terminated and not truncated:
+                forced_restart_count += 1
+                trigger_step = policy_steps
+                trigger_lives_before = lives_before
+                trigger_lives_after = lives_after
+
+                obs, reward, terminated, truncated, _ = env.step(
+                    int(fire_action)
+                )
+                forced_fire_steps += 1
+                episode_reward += float(reward)
+                episode_length += 1
+                if not (terminated or truncated):
+                    stack.append(obs)
+                lives_after_fire = get_ale_lives(env)
+
+                restart_events.append(
+                    {
+                        "episode_id": int(episode_index),
+                        "seed": int(seed),
+                        "policy": policy_name,
+                        "step": trigger_step,
+                        "lives_before": trigger_lives_before,
+                        "lives_after": trigger_lives_after,
+                        "restart_action": int(fire_action),
+                        "restart_reward": float(reward),
+                        "terminated": bool(terminated),
+                        "truncated": bool(truncated),
+                        "lives_after_fire": lives_after_fire,
+                    }
+                )
+
+        results.append(
+            {
+                "policy": policy_name,
+                "checkpoint_id": checkpoint_id,
+                "episode": episode_index,
+                "seed": int(seed),
+                "episode_reward": episode_reward,
+                "episode_length": episode_length,
+                "terminated": bool(terminated),
+                "truncated": bool(truncated),
+                "end_reason": "terminated" if terminated else "truncated",
+                "initial_forced_fire": 1,
+                "life_loss_count": life_loss_count,
+                "forced_restart_count": forced_restart_count,
+                "policy_steps": policy_steps,
+                "forced_fire_steps": forced_fire_steps,
+                "final_lives": get_ale_lives(env),
+            }
+        )
+
+    return results, restart_events
 
 
 def reward_distribution(results: List[EpisodeResult]) -> Dict[str, Any]:
@@ -346,8 +482,14 @@ def write_evaluation_outputs(
     dqn_results: Optional[List[EpisodeResult]],
     random_results: Optional[List[EpisodeResult]],
     summary: Dict[str, Any],
+    extra_fields: Optional[List[str]] = None,
 ) -> None:
-    """Write metadata.json, config.json, episode_results.csv, and summary.json."""
+    """Write metadata.json, config.json, episode_results.csv, and summary.json.
+
+    ``extra_fields``, when provided, are appended to the episode CSV columns
+    so protocol-specific diagnostics can be persisted alongside the standard
+    fields.
+    """
     out_dir = Path(output_dir)
     # The caller is responsible for creating a unique directory without
     # overwriting an existing evaluation. This call only ensures the path
@@ -371,7 +513,7 @@ def write_evaluation_outputs(
         "terminated",
         "truncated",
         "end_reason",
-    ]
+    ] + list(extra_fields or [])
     with open(out_dir / "episode_results.csv", "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
@@ -383,3 +525,34 @@ def write_evaluation_outputs(
     (out_dir / "summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
     )
+
+
+RESTART_EVENT_FIELDS = [
+    "episode_id",
+    "seed",
+    "policy",
+    "step",
+    "lives_before",
+    "lives_after",
+    "restart_action",
+    "restart_reward",
+    "terminated",
+    "truncated",
+    "lives_after_fire",
+]
+
+
+def write_restart_events(
+    output_dir: str | Path,
+    events: List[Dict[str, Any]],
+) -> None:
+    """Write ``restart_events.csv`` for the life-restart protocol."""
+    out_dir = Path(output_dir)
+    with open(
+        out_dir / "restart_events.csv", "w", encoding="utf-8", newline=""
+    ) as f:
+        writer = csv.DictWriter(f, fieldnames=RESTART_EVENT_FIELDS)
+        writer.writeheader()
+        for event in events:
+            writer.writerow(event)
+        f.flush()

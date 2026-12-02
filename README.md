@@ -173,6 +173,30 @@ python scripts/evaluate_breakout.py \
 Evaluation uses a fixed base seed (default 1234) with matched seeds for the
 DQN and Random baselines. Greedy DQN evaluation uses `epsilon=0`.
 
+## Life-loss restart evaluation
+
+A separate protocol keeps the DQN policy unchanged but adds an
+environment-level restart rule: every episode starts with one forced FIRE, and
+a further single FIRE is issued immediately after a policy action loses a life
+while neither `terminated` nor `truncated` is set.
+
+```bash
+python scripts/evaluate_breakout_life_restart.py \
+  --checkpoint outputs/runs/run_20261202_032514/checkpoints/weights_final_step_500000.pt \
+  --config outputs/runs/run_20261202_032514/config.json \
+  --episodes 20 --seed 1234 \
+  --device auto \
+  --eval-id eval_500k_life_restart \
+  --bootstrap-iters 2000
+```
+
+The script writes `episode_results.csv` (with `initial_forced_fire`,
+`life_loss_count`, `forced_restart_count`, `policy_steps`, `forced_fire_steps`,
+`final_lives`), `restart_events.csv`, and a `summary.json` tagged with the
+restart protocol. It does not record videos because the existing replay helper
+does not model life-loss restarts; median selection and figures can still be
+derived from the summary and CSV.
+
 ## Experiment evidence
 
 ### 100k baseline (independent evaluation completed)
