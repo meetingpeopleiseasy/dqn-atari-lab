@@ -1,0 +1,87 @@
+{
+  "source_evaluation": "outputs/evaluations/eval_500k_life_restart",
+  "generated_at": "2026-12-02 19:22:08",
+  "protocol_name": "life-loss-triggered environment restart",
+  "protocol_version": "1.0",
+  "median_selection": {
+    "dqn": {
+      "median": 19.0,
+      "selected_episode": 1,
+      "seed": 1234,
+      "reward": 19.0,
+      "episode_length": 549,
+      "absolute_deviation": 0.0
+    },
+    "random": {
+      "median": 1.5,
+      "selected_episode": 4,
+      "seed": 1237,
+      "reward": 1.0,
+      "episode_length": 152,
+      "absolute_deviation": 0.5
+    }
+  },
+  "replay": {
+    "dqn": {
+      "policy": "dqn",
+      "episode": 1,
+      "seed": 1234,
+      "original_reward": 19.0,
+      "replay_reward": 19.0,
+      "original_episode_length": 549,
+      "replay_episode_length": 549,
+      "original_life_loss_count": 5,
+      "replay_life_loss_count": 5,
+      "original_forced_restart_count": 4,
+      "replay_forced_restart_count": 4,
+      "original_terminated": true,
+      "replay_terminated": true,
+      "original_truncated": false,
+      "replay_truncated": false,
+      "reward_matches": true,
+      "length_matches": true,
+      "life_loss_matches": true,
+      "restart_matches": true,
+      "end_reason_matches": true
+    },
+    "random": {
+      "policy": "random",
+      "episode": 4,
+      "seed": 1237,
+      "original_reward": 1.0,
+      "replay_reward": 1.0,
+      "original_episode_length": 152,
+      "replay_episode_length": 152,
+      "original_life_loss_count": 5,
+      "replay_life_loss_count": 5,
+      "original_forced_restart_count": 4,
+      "replay_forced_restart_count": 4,
+      "original_terminated": true,
+      "replay_terminated": true,
+      "original_truncated": false,
+      "replay_truncated": false,
+      "reward_matches": true,
+      "length_matches": true,
+      "life_loss_matches": true,
+      "restart_matches": true,
+      "end_reason_matches": true
+    }
+  },
+  "local_runtime": {
+    "python_version": "3.12.3",
+    "gymnasium_version": "1.4.0",
+    "ale_py_version": "0.12.1",
+    "torch_version": "2.15.0+cpu",
+    "numpy_version": "2.5.5",
+    "device": "cpu"
+  },
+  "outputs": [
+    "median_selection.csv",
+    "video_replay_audit.csv",
+    "plots/reward_distribution.png",
+    "plots/policy_reward_comparison.png",
+    "plots/paired_differences.png",
+    "videos/dqn_median_episode.gif",
+    "videos/random_median_episode.gif"
+  ]
+}

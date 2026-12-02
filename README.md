@@ -1,25 +1,30 @@
 # dqn-atari-lab
 
-Educational reproduction of DQN (Mnih et al., 2013, "Playing Atari with Deep
-Reinforcement Learning") on Atari Breakout.
+**A Conditional Reproduction of Deep Q-Networks on Atari Breakout**
 
-This is an unfinished project preview. The training and evaluation pipeline
-is implemented and the 100k baseline has independent evaluation results, but
-the 500k run's checkpoint is currently inaccessible and independent 500k
-evaluation was not completed.
+We implemented and trained a DQN agent for Atari Breakout, then diagnosed a
+failure mode in which the greedy policy did not reliably initiate play after
+losing a life. We introduced an explicit life-loss-triggered environment
+restart protocol for evaluation. This restart mechanism is an evaluator
+intervention, **not** part of the DQN policy. Under this protocol, the trained
+agent outperformed a paired random baseline on all 20 seeds.
+
+| DQN mean reward | Random mean reward | Paired seeds | DQN wins | Protocol |
+| ---: | ---: | ---: | ---: | --- |
+| 18.4 | 1.6 | 20 | 20/20 | Life-loss-triggered environment restart |
 
 <p align="center">
   <table>
     <tr>
       <td align="center">
-        <img src="./assets/demos/dqn_median_episode.gif" alt="100k DQN episode" width="270">
+        <img src="./results/eval_500k_life_restart/videos/dqn_median_episode.gif" alt="DQN median episode" width="270">
         <br>
-        <sub>100k DQN agent playing (median episode)</sub>
+        <sub>DQN median episode (seed 1234, reward 19)</sub>
       </td>
       <td align="center">
-        <img src="./assets/demos/random_median_episode.gif" alt="Random policy episode" width="270">
+        <img src="./results/eval_500k_life_restart/videos/random_median_episode.gif" alt="Random median episode" width="270">
         <br>
-        <sub>Random policy playing (median episode)</sub>
+        <sub>Random median episode (seed 1237, reward 1)</sub>
       </td>
     </tr>
   </table>
@@ -29,229 +34,250 @@ evaluation was not completed.
   <table>
     <tr>
       <td align="center">
-        <img src="./assets/figures/chart_training_mean.png" alt="Training mean reward" width="400">
+        <img src="./results/eval_500k_life_restart/plots/reward_distribution.png" alt="Reward distribution" width="400">
         <br>
-        <sub>Training mean reward</sub>
+        <sub>Reward distribution (DQN vs Random)</sub>
       </td>
       <td align="center">
-        <img src="./assets/figures/chart_rolling_mean.png" alt="Rolling mean reward" width="400">
+        <img src="./results/eval_500k_life_restart/plots/policy_reward_comparison.png" alt="Policy reward comparison" width="400">
         <br>
-        <sub>Rolling mean reward</sub>
+        <sub>DQN vs Random per-seed reward</sub>
       </td>
     </tr>
     <tr>
       <td align="center">
-        <img src="./assets/figures/chart_evaluation_comparison.png" alt="Evaluation comparison" width="400">
+        <img src="./results/eval_500k_life_restart/plots/paired_differences.png" alt="Paired differences" width="400">
         <br>
-        <sub>Evaluation comparison</sub>
-      </td>
-      <td align="center">
-        <img src="./assets/figures/chart_greedy_actions.png" alt="Greedy actions" width="400">
-        <br>
-        <sub>Greedy actions</sub>
+        <sub>Paired per-seed differences (DQN - Random)</sub>
       </td>
     </tr>
   </table>
 </p>
 
-## Objective
+## 1. Project Overview
 
-Build and evaluate a plain DQN agent for `ALE/Breakout-v5`, covering
-preprocessing, frame stacking, replay, target network, epsilon-greedy
-training, independent evaluation, instrumentation, and checkpointing. The
-project is educational and is not intended to reproduce published DQN scores.
+This is a conditional reproduction of DQN on Atari Breakout, not a full
+replication of the original paper's Atari benchmark or its reported scores.
+The focus is the full engineering loop: environment setup, a trainable DQN
+pipeline, diagnosis of a policy/environment interaction failure, a transparent
+evaluation protocol, and independent verification of the final result.
 
-## Environment and algorithm
+The headline result is conditional: under an explicit life-loss-triggered
+restart protocol provided by the evaluator, the 500k-step DQN outperformed a
+paired random baseline on 20/20 seeds. The restart protocol does not make the
+policy smarter; it removes an environment-level barrier to measuring what the
+policy learned.
 
-- Environment: `ALE/Breakout-v5`, observation `Box(0,255,(210,160,3),uint8)`,
-  action space `Discrete(4)` (NOOP, FIRE, RIGHT, LEFT), ALE defaults
-  `frameskip=4` and `repeat_action_probability=0.25`.
-- Observation pipeline: RGB -> Rec.601 luminance -> bilinear 84x84 -> uint8.
-- State: four-frame stack `(4, 84, 84)`, zero-padded at episode start.
+## 2. Background
+
+Mnih et al. introduced Deep Q-Networks, combining convolutional feature
+extraction from raw pixels with experience replay and a periodically updated
+target network to learn action-value functions directly from Atari frames. The
+work first appeared as an arXiv preprint in 2013 and was later published in
+Nature in 2015. Atari remains a canonical benchmark because it offers a shared,
+high-dimensional perception problem with a standardized reward signal.
+
+## 3. Method
+
+- Environment: `ALE/Breakout-v5`, 4 discrete actions (NOOP, FIRE, RIGHT, LEFT),
+  ALE defaults `frameskip=4` and `repeat_action_probability=0.25`.
+- Observation: RGB (210, 160, 3) -> Rec.601 luminance -> bilinear 84x84 uint8.
+- State: a 4-frame stack, zero-padded at episode start.
 - Network: `Conv(4,32,8,4)`, `Conv(32,64,4,2)`, `Conv(64,64,3,1)`, flatten,
-  `Linear(3136,512)`, `Linear(512,4)`, all with ReLU.
-- Training: Huber loss, Adam, gradient clipping, reward clipping to sign,
-  epsilon-greedy exploration, frozen target network, uniform replay.
-- No Double DQN, Dueling, or Prioritized Replay.
+  `Linear(3136,512)`, `Linear(512,4)`, ReLU activations.
+- Action selection: epsilon-greedy with linear epsilon decay.
+- Training: uniform replay buffer (capacity 100k), target network updated every
+  10k steps, Adam optimizer, Huber loss, reward clipping to sign, gradient
+  clipping.
+- Termination semantics: `terminated` (true game over) masks the bootstrap in
+  the Bellman target; `truncated` (time/step limit) does not.
+- Baseline: a Random policy using an independent seeded NumPy RNG.
 
-## Repository structure
+The Bellman target is
 
-```text
-dqn-atari-lab/
-├── README.md
-├── configs/             experiment configurations
-├── src/dqn_atari/       DQN implementation (package)
-├── scripts/             training / evaluation / random-baseline entry points
-├── tests/               unit tests
-├── outputs/             original experiment evidence
-│   ├── runs/            100k run and a local partial crash run
-│   ├── evaluations/     100k evaluation and an exploration diagnostic
-│   ├── logs/            random-policy episode log
-│   └── videos/          random-policy video and frame array
-├── assets/
-│   ├── figures/         derived result charts
-│   └── demos/           selected median-episode GIFs
-├── docs/
-│   ├── ARTIFACT_STATUS.md
-│   ├── FINAL_EXPERIMENT_REPORT.md
-│   └── experiment_notes/  detailed stage and audit reports
-└── notebooks/           Colab GPU migration notebook
-```
+\[
+y_t = r_t + \gamma\,(1-d_t)\max_{a'} Q_{\theta^-}(s_{t+1}, a'),
+\]
 
-## Setup
+the TD loss is
 
-Requires Python 3.10+ (developed and tested on Python 3.12).
+\[
+L(\theta)=\mathbb{E}_{(s,a,r,s',d)\sim\mathcal{D}}
+\left[\operatorname{Huber}\!\left(y-Q_\theta(s,a)\right)\right],
+\]
 
-Create and activate a virtual environment, then install the dependencies:
+and epsilon-greedy selection is
+
+\[
+a_t=\begin{cases}
+\text{random action}, & \text{with probability }\epsilon_t,\\
+\arg\max_a Q_\theta(s_t,a), & \text{otherwise}.
+\end{cases}
+\]
+
+No Double DQN, Dueling DQN, or Prioritized Replay is implemented.
+
+## 4. Implementation
+
+- `src/dqn_atari/` — preprocessing, replay buffer, network, agent, training
+  loop, evaluation, instrumentation, checkpointing.
+- `scripts/` — training, evaluation, life-restart evaluation, plotting, and
+  post-processing entry points.
+- `tests/` — unit tests using fake environments.
+- `configs/` — the actual run configurations.
+
+## 5. Training
+
+The formal run `run_20261202_032514` (Kaggle GPU) completed:
+
+- 500,000 environment steps
+- 490,001 optimization steps
+- 50 target-network updates
+- 1,558 episodes
+- elapsed time about 4,955 seconds
+- mean episode reward about 5.48
+- final rolling mean reward 18.58
+
+### Problem 1 — Environment and dependency setup
+
+The pipeline initially did not run out of the box. Getting it executable
+required sorting out Gymnasium/ALE registration, PyTorch/CUDA compatibility,
+and dependency management. On Kaggle we deliberately avoid a blanket
+`pip install -r requirements.txt` so an existing CUDA-enabled PyTorch is not
+overwritten; only genuinely missing pieces are installed.
+
+### Problem 2 — Training and checkpoint diagnosis
+
+An earlier 100k-step baseline performed worse than Random under unassisted
+greedy evaluation. Extending training to 500k steps helped, but one 500k run
+on Colab lost its checkpoint to an environment problem. The final checkpoint
+was retrained on Kaggle and saved as `run_20261202_032514`. None of this
+engineering work is presented as an algorithmic contribution.
+
+## 6. Evaluation Protocols
+
+| Protocol | Initial FIRE | Life-loss FIRE | Purpose |
+|---|---|---|---|
+| Original greedy | No | No | Test the unassisted policy |
+| Forced start | Yes | No | Isolate the initial launch failure |
+| Life restart | Yes | Yes | Evaluate play under an explicit restart protocol |
+
+- Original greedy evaluation showed the DQN could not reliably FIRE from the
+  initial waiting state; it sometimes fixed on NOOP/RIGHT behavior.
+- A forced-start diagnostic showed that after an external FIRE the game could
+  proceed and the policy collected reward.
+- The life-restart protocol forces one FIRE after every detected life loss
+  (`lives_after < lives_before` and episode still active). The same rule is
+  applied to DQN and Random. The FIRE is an evaluator intervention, never a
+  policy-selected action.
+
+Reset -> initialize frame stack -> forced FIRE -> policy action -> observe
+transition -> check lives -> if life lost and episode active: forced FIRE ->
+update frame stack -> resume policy -> episode termination.
+
+## 7. Results
+
+Formal evaluation: 20 paired episodes, seeds 1234-1253, life-restart protocol.
+
+| Metric | DQN | Random |
+|---|---:|---:|
+| Episodes | 20 | 20 |
+| Mean reward | 18.4 | 1.6 |
+| Median reward | 19.0 | 1.5 |
+| Std reward | 6.2 | 1.28 |
+| Min reward | 9 | 0 |
+| Max reward | 30 | 4 |
+| Mean episode length | 651.3 | 191.5 |
+| Terminated | 20 | 20 |
+| Truncated | 0 | 0 |
+
+Paired comparison (DQN - Random):
+
+- mean difference: 16.8
+- median difference: 16.0
+- std difference: 6.10
+- DQN wins / draws / Random wins: 20 / 0 / 0
+- paired percentile bootstrap 95% CI: [14.25, 19.45]
+
+The 95% interval is a descriptive paired bootstrap interval over n=20 paired
+seeds, not a claim of broad statistical significance. The result is
+conditional on the declared restart protocol and the limited sample.
+
+### Median episode selection
+
+Selected from the full original reward list (closest to median, ties broken by
+earliest episode index):
+
+- DQN: median 19.0, episode 1, seed 1234, reward 19, deviation 0.0.
+- Random: median 1.5, episode 4, seed 1237, reward 1, deviation 0.5.
+
+Both median episodes were replayed under the same protocol and matched the
+original evaluation exactly (`video_replay_audit.csv`).
+
+## 8. Visualizations
+
+All result figures and median-episode GIFs are embedded above and available in
+`results/eval_500k_life_restart/`.
+
+## 9. Limitations
+
+- The policy has not learned reliable autonomous FIRE/restart after a life is
+  lost.
+- The final evaluation depends on the external life-restart protocol.
+- 20 paired seeds cannot cover all Atari stochasticity.
+- 500k environment steps is far smaller than the original paper's training
+  scale; scores are not comparable to the published benchmark.
+- The value here is pipeline implementation, engineering diagnosis, transparent
+  evaluation, and conditional capability verification, not algorithmic novelty.
+
+## 10. Reproducibility
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt        # install PyTorch for your CPU/CUDA first
+python -m unittest tests.test_train_loop tests.test_core tests.test_stage32 tests.test_evaluation tests.test_life_restart
 ```
 
-PyTorch: `requirements.txt` lists `torch` without a CUDA wheel, so plain pip
-installs the CPU build. If you need CUDA, install the matching PyTorch build
-first and then the rest of the dependencies:
+Training and evaluation commands are documented in `docs/experiment_notes/` and
+in the scripts themselves. ROMs must be obtained by the user (the
+`accept-rom-license` extra or a legally supplied ROM).
 
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/cu121
-pip install -r requirements.txt
+## 11. Repository Structure
+
+```text
+dqn-atari-lab/
+├── README.md
+├── configs/            experiment configurations
+├── src/dqn_atari/      DQN implementation
+├── scripts/            training / evaluation / plotting entry points
+├── tests/              unit tests
+├── outputs/            original experiment evidence (full records)
+├── results/            curated public-facing artifacts
+├── assets/             derived charts and demos
+├── docs/               reports and experiment notes
+├── notebooks/          Colab migration notebook
+└── reports/            LaTeX technical report
 ```
 
-Choose the `cuXXX` index that matches your CUDA version; do not pin a specific
-CUDA wheel in `requirements.txt`.
+## 12. References
 
-ROMs: `gymnasium[atari,accept-rom-license]` installs the Atari ROMs for local
-use after you accept the license. Alternatively, supply your own legally
-obtained ROMs as described in the ALE/Gymnasium documentation. This repository
-does not distribute ROM files.
+- Mnih, V., Kavukcuoglu, K., Silver, D., et al. (2015). Human-level control
+  through deep reinforcement learning. *Nature*, 518(7540), 529-533.
+- Mnih, V., Kavukcuoglu, K., Silver, D., et al. (2013). Playing Atari with Deep
+  Reinforcement Learning. arXiv:1312.5602.
 
-Development: `pip install -r requirements-dev.txt` currently only pulls the
-runtime requirements; the test suite uses the standard-library `unittest`
-module.
+## Results file index
 
-## Running the tests
+`results/eval_500k_life_restart/`:
 
-```bash
-python -m unittest tests.test_train_loop -v
-python -m unittest tests.test_core -v
-python -m unittest tests.test_stage32 -v
-python -m unittest tests.test_evaluation -v
-```
-
-On some CPUs a PyTorch/MKL AVX-512 SIGILL can occur; setting
-`MKL_ENABLE_INSTRUCTIONS=AVX` has avoided it in local tests but is not a
-guaranteed production fix.
-
-## Training
-
-```bash
-python scripts/train_breakout.py \
-  --config configs/breakout_formal.json \
-  --device auto
-```
-
-Configurations:
-
-- `configs/breakout.json` — default/smoke configuration (`max_steps=1000`).
-- `configs/breakout_formal.json` — 100k-step formal baseline.
-- `configs/breakout_extended_500k.json` — 500k-step extended run.
-
-Results are written under `outputs/runs/` by default.
-
-## Evaluation
-
-```bash
-python scripts/evaluate_breakout.py \
-  --checkpoint <path>/weights_step_XXXXX.pt \
-  --config configs/breakout_formal.json \
-  --episodes 20 --seed 1234 \
-  --output-dir outputs/evaluations --record-video
-```
-
-Evaluation uses a fixed base seed (default 1234) with matched seeds for the
-DQN and Random baselines. Greedy DQN evaluation uses `epsilon=0`.
-
-## Life-loss restart evaluation
-
-A separate protocol keeps the DQN policy unchanged but adds an
-environment-level restart rule: every episode starts with one forced FIRE, and
-a further single FIRE is issued immediately after a policy action loses a life
-while neither `terminated` nor `truncated` is set.
-
-```bash
-python scripts/evaluate_breakout_life_restart.py \
-  --checkpoint outputs/runs/run_20261202_032514/checkpoints/weights_final_step_500000.pt \
-  --config outputs/runs/run_20261202_032514/config.json \
-  --episodes 20 --seed 1234 \
-  --device auto \
-  --eval-id eval_500k_life_restart \
-  --bootstrap-iters 2000
-```
-
-The script writes `episode_results.csv` (with `initial_forced_fire`,
-`life_loss_count`, `forced_restart_count`, `policy_steps`, `forced_fire_steps`,
-`final_lives`), `restart_events.csv`, and a `summary.json` tagged with the
-restart protocol. It does not record videos because the existing replay helper
-does not model life-loss restarts; median selection and figures can still be
-derived from the summary and CSV.
-
-## Experiment evidence
-
-### 100k baseline (independent evaluation completed)
-
-Extracted from the original archives:
-
-- `outputs/runs/run_100k/` — config, metadata, summary, episode and training
-  logs (CSV/JSON). Checkpoints are preserved locally under
-  `outputs/runs/run_100k/checkpoints/` but are git-ignored.
-- `outputs/evaluations/eval_100k/` — config, metadata, summary, per-episode
-  results, and median-episode videos.
-
-Key 100k results:
-
-- 100,000 environment steps, 496 episodes, 90,001 optimizer updates,
-  10 target-network updates.
-- Training mean episode reward: 1.5766; final rolling mean reward: 1.71.
-- Independent greedy evaluation (20 seeds 1234-1253): DQN greedy mean reward
-  0.10 vs Random 1.40; DQN greedy zero-reward rate 90%.
-
-The 100k greedy policy was dominated by FIRE and performed worse than Random,
-so it is not a useful greedy policy.
-
-### 500k extended training (independent evaluation not completed)
-
-Training completed according to historical logs:
-
-- 500,000 environment steps, 1,594 episodes, 490,001 optimizer updates,
-  50 target-network updates.
-- Training mean episode reward: 5.3808; last rolling mean reward: 19.65.
-
-The 500k checkpoint is currently inaccessible, so independent greedy
-evaluation of the 500k model was not completed. Training reward must not be
-compared directly with independent evaluation reward. See
-`docs/experiment_notes/` for details.
-
-### Derived assets
-
-- `assets/figures/` — training mean reward, rolling mean reward, evaluation
-  comparison, and greedy action distribution, derived from the 100k run and
-  evaluation data under `outputs/`.
-- `assets/demos/` — selected median-episode GIFs (copies of the videos in
-  `outputs/evaluations/eval_100k/videos/`).
-
-## Known limitations
-
-- CPU-only local runs can hit an intermittent PyTorch/MKL AVX-512 SIGILL.
-- Training rewards are exploration-influenced and are not greedy-policy
-  performance.
-- The 100k greedy policy performed worse than Random.
-- The 500k independent evaluation is missing (checkpoint inaccessible).
-- 20 evaluation episodes are too few for strong statistical claims.
-
-## ROMs
-
-This repository does not include Atari ROM files. Install
-`gymnasium[atari,accept-rom-license]` to obtain ROMs locally, or supply your
-own legally obtained ROMs as described in the ALE/Gymnasium documentation.
+- `summary.json` — per-policy statistics, paired comparison, bootstrap CI, and
+  the restart-protocol metadata.
+- `episode_results.csv` — every episode's reward, length, termination, and
+  restart diagnostics.
+- `restart_events.csv` — every forced life-loss restart event.
+- `median_selection.csv` — the selected median episode per policy.
+- `video_replay_audit.csv` — replay-vs-original consistency audit.
+- `visualization_metadata.json` — provenance and runtime versions.
+- `plots/` — reward distribution, comparison, and paired-difference figures.
+- `videos/` — DQN and Random median-episode GIFs.

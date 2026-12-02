@@ -1,0 +1,269 @@
+{
+  "evaluation_id": "eval_500k_life_restart",
+  "protocol_name": "life-loss-triggered environment restart",
+  "protocol_version": "1.0",
+  "initial_fire_enabled": true,
+  "life_loss_restart_enabled": true,
+  "restart_trigger": "lives_after < lives_before and not terminated and not truncated",
+  "restart_action": 1,
+  "restart_action_name": "FIRE",
+  "restart_step_definition": "1-based index of the policy action whose execution detected the life loss",
+  "checkpoint_path": "outputs/runs/run_20261202_032514/checkpoints/weights_final_step_500000.pt",
+  "config_path": "outputs/runs/run_20261202_032514/config.json",
+  "seeds": [
+    1234,
+    1235,
+    1236,
+    1237,
+    1238,
+    1239,
+    1240,
+    1241,
+    1242,
+    1243,
+    1244,
+    1245,
+    1246,
+    1247,
+    1248,
+    1249,
+    1250,
+    1251,
+    1252,
+    1253
+  ],
+  "episodes_per_policy": 20,
+  "dqn": {
+    "policy": "dqn",
+    "n_episodes": 20,
+    "mean_reward": 18.4,
+    "std_reward": 6.2,
+    "median_reward": 19.0,
+    "min_reward": 9.0,
+    "max_reward": 30.0,
+    "mean_episode_length": 651.3,
+    "std_episode_length": 135.93752241379124,
+    "min_episode_length": 458,
+    "max_episode_length": 979,
+    "median_episode_length": 655.5,
+    "terminated_count": 20,
+    "truncated_count": 0,
+    "individual_rewards": [
+      19.0,
+      25.0,
+      11.0,
+      14.0,
+      9.0,
+      13.0,
+      27.0,
+      21.0,
+      24.0,
+      16.0,
+      11.0,
+      18.0,
+      20.0,
+      28.0,
+      19.0,
+      13.0,
+      19.0,
+      22.0,
+      30.0,
+      9.0
+    ],
+    "reward_distribution": {
+      "n_distinct": 15,
+      "counts": [
+        {
+          "reward": 9.0,
+          "count": 2
+        },
+        {
+          "reward": 11.0,
+          "count": 2
+        },
+        {
+          "reward": 13.0,
+          "count": 2
+        },
+        {
+          "reward": 14.0,
+          "count": 1
+        },
+        {
+          "reward": 16.0,
+          "count": 1
+        },
+        {
+          "reward": 18.0,
+          "count": 1
+        },
+        {
+          "reward": 19.0,
+          "count": 3
+        },
+        {
+          "reward": 20.0,
+          "count": 1
+        },
+        {
+          "reward": 21.0,
+          "count": 1
+        },
+        {
+          "reward": 22.0,
+          "count": 1
+        },
+        {
+          "reward": 24.0,
+          "count": 1
+        },
+        {
+          "reward": 25.0,
+          "count": 1
+        },
+        {
+          "reward": 27.0,
+          "count": 1
+        },
+        {
+          "reward": 28.0,
+          "count": 1
+        },
+        {
+          "reward": 30.0,
+          "count": 1
+        }
+      ]
+    },
+    "life_loss_count_total": 100,
+    "forced_restart_count_total": 80
+  },
+  "random": {
+    "policy": "random",
+    "n_episodes": 20,
+    "mean_reward": 1.6,
+    "std_reward": 1.2806248474865698,
+    "median_reward": 1.5,
+    "min_reward": 0.0,
+    "max_reward": 4.0,
+    "mean_episode_length": 191.5,
+    "std_episode_length": 53.22170609817014,
+    "min_episode_length": 123,
+    "max_episode_length": 296,
+    "median_episode_length": 186.0,
+    "terminated_count": 20,
+    "truncated_count": 0,
+    "individual_rewards": [
+      4.0,
+      3.0,
+      0.0,
+      1.0,
+      2.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      2.0,
+      0.0,
+      3.0,
+      2.0,
+      1.0,
+      2.0,
+      3.0,
+      2.0,
+      4.0,
+      1.0,
+      0.0
+    ],
+    "reward_distribution": {
+      "n_distinct": 5,
+      "counts": [
+        {
+          "reward": 0.0,
+          "count": 5
+        },
+        {
+          "reward": 1.0,
+          "count": 5
+        },
+        {
+          "reward": 2.0,
+          "count": 5
+        },
+        {
+          "reward": 3.0,
+          "count": 3
+        },
+        {
+          "reward": 4.0,
+          "count": 2
+        }
+      ]
+    },
+    "life_loss_count_total": 100,
+    "forced_restart_count_total": 80
+  },
+  "paired_comparison": {
+    "seeds": [
+      1234,
+      1235,
+      1236,
+      1237,
+      1238,
+      1239,
+      1240,
+      1241,
+      1242,
+      1243,
+      1244,
+      1245,
+      1246,
+      1247,
+      1248,
+      1249,
+      1250,
+      1251,
+      1252,
+      1253
+    ],
+    "per_seed_differences": [
+      15.0,
+      22.0,
+      11.0,
+      13.0,
+      7.0,
+      13.0,
+      26.0,
+      20.0,
+      24.0,
+      14.0,
+      11.0,
+      15.0,
+      18.0,
+      27.0,
+      17.0,
+      10.0,
+      17.0,
+      18.0,
+      29.0,
+      9.0
+    ],
+    "mean_difference": 16.8,
+    "median_difference": 16.0,
+    "std_difference": 6.095900261651268,
+    "n_pairs": 20,
+    "dqn_wins": 20,
+    "draws": 0,
+    "random_wins": 0,
+    "bootstrap_ci": {
+      "method": "paired percentile bootstrap",
+      "n_bootstrap": 2000,
+      "confidence": 0.95,
+      "seed": 0,
+      "n_pairs": 20,
+      "mean_difference": 16.8,
+      "ci_low": 14.25,
+      "ci_high": 19.45
+    }
+  }
+}

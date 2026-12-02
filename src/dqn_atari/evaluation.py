@@ -153,6 +153,113 @@ def get_ale_lives(env: Any) -> int:
     return int(lives)
 
 
+def _run_life_restart_episode(
+    env: Any,
+    seed: int,
+    policy: Callable[[np.ndarray], int],
+    stack_size: int,
+    image_size: tuple[int, int],
+    fire_action: int,
+    render: bool,
+) -> tuple[Dict[str, Any], List[Dict[str, Any]], Optional[List[np.ndarray]]]:
+    """Run one episode under the life-restart protocol.
+
+    Returns ``(stats, restart_events, frames)`` where ``frames`` is ``None``
+    unless ``render`` is true. ``stats`` carries the per-episode diagnostics
+    shared by evaluation and video replay.
+    """
+    obs, _ = env.reset(seed=int(seed))
+
+    stack = FrameStack(stack_size=stack_size, frame_size=image_size)
+    stack.append(obs)
+
+    frames: List[np.ndarray] = []
+    if render:
+        frames.append(np.asarray(env.render()))
+
+    episode_reward = 0.0
+    episode_length = 0
+    policy_steps = 0
+    forced_fire_steps = 0
+    life_loss_count = 0
+    forced_restart_count = 0
+    terminated = False
+    truncated = False
+    restart_events: List[Dict[str, Any]] = []
+
+    # Initial forced FIRE (not counted as a life-loss restart).
+    obs, reward, terminated, truncated, _ = env.step(int(fire_action))
+    episode_reward += float(reward)
+    episode_length += 1
+    forced_fire_steps += 1
+    if not (terminated or truncated):
+        stack.append(obs)
+    if render:
+        frames.append(np.asarray(env.render()))
+
+    while not (terminated or truncated):
+        lives_before = get_ale_lives(env)
+        action = policy(stack.state)
+        obs, reward, terminated, truncated, _ = env.step(action)
+        policy_steps += 1
+        episode_reward += float(reward)
+        episode_length += 1
+        lives_after = get_ale_lives(env)
+
+        if not (terminated or truncated):
+            stack.append(obs)
+        if render:
+            frames.append(np.asarray(env.render()))
+
+        life_lost = lives_after < lives_before
+        if life_lost:
+            life_loss_count += 1
+
+        if life_lost and not terminated and not truncated:
+            forced_restart_count += 1
+            trigger_step = policy_steps
+            trigger_lives_before = lives_before
+            trigger_lives_after = lives_after
+
+            obs, reward, terminated, truncated, _ = env.step(int(fire_action))
+            forced_fire_steps += 1
+            episode_reward += float(reward)
+            episode_length += 1
+            if not (terminated or truncated):
+                stack.append(obs)
+            if render:
+                frames.append(np.asarray(env.render()))
+            lives_after_fire = get_ale_lives(env)
+
+            restart_events.append(
+                {
+                    "step": trigger_step,
+                    "lives_before": trigger_lives_before,
+                    "lives_after": trigger_lives_after,
+                    "restart_action": int(fire_action),
+                    "restart_reward": float(reward),
+                    "terminated": bool(terminated),
+                    "truncated": bool(truncated),
+                    "lives_after_fire": lives_after_fire,
+                }
+            )
+
+    stats = {
+        "episode_reward": episode_reward,
+        "episode_length": episode_length,
+        "terminated": bool(terminated),
+        "truncated": bool(truncated),
+        "end_reason": "terminated" if terminated else "truncated",
+        "initial_forced_fire": 1,
+        "life_loss_count": life_loss_count,
+        "forced_restart_count": forced_restart_count,
+        "policy_steps": policy_steps,
+        "forced_fire_steps": forced_fire_steps,
+        "final_lives": get_ale_lives(env),
+    }
+    return stats, restart_events, (frames if render else None)
+
+
 def evaluate_policy_life_restart(
     env: Any,
     seeds: List[int],
@@ -175,99 +282,87 @@ def evaluate_policy_life_restart(
     restart_events: List[Dict[str, Any]] = []
 
     for episode_index, seed in enumerate(seeds, start=1):
-        obs, _ = env.reset(seed=int(seed))
-
-        stack = FrameStack(stack_size=stack_size, frame_size=image_size)
-        stack.append(obs)
-
-        episode_reward = 0.0
-        episode_length = 0
-        policy_steps = 0
-        forced_fire_steps = 0
-        life_loss_count = 0
-        forced_restart_count = 0
-        terminated = False
-        truncated = False
-
-        # Initial forced FIRE (not counted as a life-loss restart).
-        obs, reward, terminated, truncated, _ = env.step(int(fire_action))
-        episode_reward += float(reward)
-        episode_length += 1
-        forced_fire_steps += 1
-        if not (terminated or truncated):
-            stack.append(obs)
-
         policy = policy_factory(episode_index - 1)
-
-        while not (terminated or truncated):
-            lives_before = get_ale_lives(env)
-            action = policy(stack.state)
-            obs, reward, terminated, truncated, _ = env.step(action)
-            policy_steps += 1
-            episode_reward += float(reward)
-            episode_length += 1
-            lives_after = get_ale_lives(env)
-
-            if not (terminated or truncated):
-                stack.append(obs)
-
-            life_lost = lives_after < lives_before
-            if life_lost:
-                life_loss_count += 1
-
-            if life_lost and not terminated and not truncated:
-                forced_restart_count += 1
-                trigger_step = policy_steps
-                trigger_lives_before = lives_before
-                trigger_lives_after = lives_after
-
-                obs, reward, terminated, truncated, _ = env.step(
-                    int(fire_action)
-                )
-                forced_fire_steps += 1
-                episode_reward += float(reward)
-                episode_length += 1
-                if not (terminated or truncated):
-                    stack.append(obs)
-                lives_after_fire = get_ale_lives(env)
-
-                restart_events.append(
-                    {
-                        "episode_id": int(episode_index),
-                        "seed": int(seed),
-                        "policy": policy_name,
-                        "step": trigger_step,
-                        "lives_before": trigger_lives_before,
-                        "lives_after": trigger_lives_after,
-                        "restart_action": int(fire_action),
-                        "restart_reward": float(reward),
-                        "terminated": bool(terminated),
-                        "truncated": bool(truncated),
-                        "lives_after_fire": lives_after_fire,
-                    }
-                )
-
+        stats, events, _ = _run_life_restart_episode(
+            env,
+            int(seed),
+            policy,
+            int(stack_size),
+            image_size,
+            int(fire_action),
+            render=False,
+        )
         results.append(
             {
                 "policy": policy_name,
                 "checkpoint_id": checkpoint_id,
                 "episode": episode_index,
                 "seed": int(seed),
-                "episode_reward": episode_reward,
-                "episode_length": episode_length,
-                "terminated": bool(terminated),
-                "truncated": bool(truncated),
-                "end_reason": "terminated" if terminated else "truncated",
-                "initial_forced_fire": 1,
-                "life_loss_count": life_loss_count,
-                "forced_restart_count": forced_restart_count,
-                "policy_steps": policy_steps,
-                "forced_fire_steps": forced_fire_steps,
-                "final_lives": get_ale_lives(env),
+                **stats,
             }
         )
+        for event in events:
+            restart_events.append(
+                {
+                    "episode_id": int(episode_index),
+                    "seed": int(seed),
+                    "policy": policy_name,
+                    **event,
+                }
+            )
 
     return results, restart_events
+
+
+def record_episode_life_restart(
+    env: Any,
+    policy: Callable[[np.ndarray], int],
+    seed: int,
+    stack_size: int = 4,
+    image_size: tuple[int, int] = (84, 84),
+    fire_action: int = FIRE_ACTION,
+) -> tuple[List[np.ndarray], Dict[str, Any], List[Dict[str, Any]]]:
+    """Record one episode under the life-restart protocol.
+
+    Returns ``(frames, stats, restart_events)``. The first frame is the
+    initial observation and one frame is appended after every environment
+    step.
+    """
+    stats, events, frames = _run_life_restart_episode(
+        env,
+        int(seed),
+        policy,
+        int(stack_size),
+        image_size,
+        int(fire_action),
+        render=True,
+    )
+    assert frames is not None
+    return frames, stats, events
+
+
+def median_selection_record(results: List[EpisodeResult]) -> Dict[str, Any]:
+    """Select the episode closest to the median reward.
+
+    Ties are broken by the smallest episode index. Returns the median, the
+    selected episode's index/seed/reward/length, and the absolute deviation.
+    """
+    if not results:
+        raise ValueError("Cannot select a median episode from empty results.")
+
+    selected = select_median_episode(results)
+    rewards = [float(r["episode_reward"]) for r in results]
+    median = float(np.median(rewards))
+    return {
+        "median": median,
+        "selected_episode": int(selected["episode"]),
+        "seed": int(selected["seed"]),
+        "reward": float(selected["episode_reward"]),
+        "episode_length": int(selected.get("episode_length", -1)),
+        "absolute_deviation": abs(
+            float(selected["episode_reward"]) - median
+        ),
+    }
 
 
 def reward_distribution(results: List[EpisodeResult]) -> Dict[str, Any]:

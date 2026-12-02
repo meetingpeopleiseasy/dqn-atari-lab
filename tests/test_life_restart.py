@@ -9,6 +9,8 @@ from src.dqn_atari.evaluation import (
     evaluate_policy_life_restart,
     get_ale_lives,
     make_random_policy_factory,
+    median_selection_record,
+    record_episode_life_restart,
 )
 
 
@@ -71,6 +73,11 @@ class FakeLifeEnv:
 
     def close(self):
         pass
+
+
+class RenderableLifeEnv(FakeLifeEnv):
+    def render(self):
+        return np.zeros((4, 4, 3), dtype=np.uint8)
 
 
 def deterministic_factory(episode_index):
@@ -315,6 +322,77 @@ class LifeRestartProtocolTests(unittest.TestCase):
 
         with self.assertRaises(RuntimeError):
             get_ale_lives(NoLivesEnv())
+
+    def test_median_selection_rule_and_tie_break(self):
+        rows = [
+            {"episode": 1, "seed": 100, "episode_reward": 1.0,
+             "episode_length": 10},
+            {"episode": 2, "seed": 101, "episode_reward": 3.0,
+             "episode_length": 20},
+        ]
+        rec = median_selection_record(rows)
+        self.assertEqual(rec["median"], 2.0)
+        self.assertEqual(rec["selected_episode"], 1)
+        self.assertEqual(rec["seed"], 100)
+        self.assertEqual(rec["absolute_deviation"], 1.0)
+
+    def test_record_episode_life_restart_frames_and_stats(self):
+        env = RenderableLifeEnv(
+            5,
+            [
+                transition(value=1, lives_after=5),
+                transition(value=2, lives_after=4),
+                transition(value=3, lives_after=4),
+                transition(value=4, lives_after=4, terminated=True),
+            ],
+        )
+        frames, stats, events = record_episode_life_restart(
+            env,
+            deterministic_factory(0),
+            seed=0,
+            stack_size=4,
+            image_size=(2, 2),
+        )
+        self.assertEqual(len(frames), stats["episode_length"] + 1)
+        self.assertEqual(frames[0].shape, (4, 4, 3))
+        self.assertEqual(stats["life_loss_count"], 1)
+        self.assertEqual(stats["forced_restart_count"], 1)
+        self.assertEqual(len(events), 1)
+
+    def test_record_matches_evaluate_for_same_trajectory(self):
+        transitions = [
+            transition(value=1, lives_after=5),
+            transition(value=2, lives_after=4),
+            transition(value=3, lives_after=4),
+            transition(value=4, lives_after=4, terminated=True),
+        ]
+
+        eval_env = FakeLifeEnv(5, transitions)
+        results, events = evaluate_policy_life_restart(
+            eval_env,
+            [7],
+            deterministic_factory,
+            policy_name="dqn",
+            stack_size=4,
+            image_size=(2, 2),
+        )
+        record_env = RenderableLifeEnv(5, transitions)
+        _, stats, record_events = record_episode_life_restart(
+            record_env,
+            deterministic_factory(0),
+            seed=7,
+            stack_size=4,
+            image_size=(2, 2),
+        )
+        for key in stats:
+            self.assertEqual(results[0][key], stats[key])
+        self.assertEqual(
+            events,
+            [
+                {"episode_id": 1, "seed": 7, "policy": "dqn", **event}
+                for event in record_events
+            ],
+        )
 
 
 if __name__ == "__main__":

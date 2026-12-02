@@ -62,6 +62,11 @@ dist/
 # Logs
 *.log
 
+# LaTeX build byproducts
+*.aux
+*.out
+*.synctex.gz
+
 # Environment variables (keep the .env.example template)
 .env
 .env.*

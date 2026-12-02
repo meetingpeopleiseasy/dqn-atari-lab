@@ -1,0 +1,45 @@
+{
+  "run_id": "run_20261202_032514",
+  "seed": 42,
+  "config": {
+    "env_id": "ALE/Breakout-v5",
+    "image_size": [
+      84,
+      84
+    ],
+    "frame_stack_size": 4,
+    "replay_capacity": 100000,
+    "batch_size": 32,
+    "learning_rate": 0.0001,
+    "gamma": 0.99,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.1,
+    "epsilon_decay_steps": 300000,
+    "target_update_interval": 10000,
+    "log_interval": 1000,
+    "rolling_window": 100,
+    "checkpoint_interval": 500,
+    "save_replay_buffer": true,
+    "learning_starts": 10000,
+    "max_grad_norm": 10.0,
+    "reward_clipping": true,
+    "seed": 42,
+    "device": "cuda:0",
+    "output_dir": "outputs/runs",
+    "max_steps": 500000
+  },
+  "global_step": 500000,
+  "optimization_steps": 490001,
+  "target_updates": 50,
+  "episode_count": 1558,
+  "completion_status": "completed",
+  "elapsed_seconds": 4954.98,
+  "mean_episode_reward_all_episodes": 5.478818998716303,
+  "last_rolling_mean_reward": 18.58,
+  "logs": {
+    "training_log": "outputs/runs/run_20261202_032514/training_log.csv",
+    "episode_log": "outputs/runs/run_20261202_032514/episode_log.csv"
+  },
+  "checkpoints_dir": "outputs/runs/run_20261202_032514/checkpoints",
+  "final_checkpoint": "outputs/runs/run_20261202_032514/checkpoints/weights_final_step_500000.pt"
+}
