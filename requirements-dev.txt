@@ -1,5 +1,6 @@
-# Development/testing dependencies.
+# Development and analysis dependencies.
 #
-# The test suite uses only the standard library `unittest` plus the runtime
-# dependencies above, so no extra packages are currently required.
+# The unit tests use only the standard library `unittest`; matplotlib is used
+# by scripts/plot_evaluation.py to render evaluation figures.
 -r requirements.txt
+matplotlib

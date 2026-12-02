@@ -8,6 +8,52 @@ is implemented and the 100k baseline has independent evaluation results, but
 the 500k run's checkpoint is currently inaccessible and independent 500k
 evaluation was not completed.
 
+<p align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="./assets/demos/dqn_median_episode.gif" alt="100k DQN episode" width="270">
+        <br>
+        <sub>100k DQN agent playing (median episode)</sub>
+      </td>
+      <td align="center">
+        <img src="./assets/demos/random_median_episode.gif" alt="Random policy episode" width="270">
+        <br>
+        <sub>Random policy playing (median episode)</sub>
+      </td>
+    </tr>
+  </table>
+</p>
+
+<p align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="./assets/figures/chart_training_mean.png" alt="Training mean reward" width="400">
+        <br>
+        <sub>Training mean reward</sub>
+      </td>
+      <td align="center">
+        <img src="./assets/figures/chart_rolling_mean.png" alt="Rolling mean reward" width="400">
+        <br>
+        <sub>Rolling mean reward</sub>
+      </td>
+    </tr>
+    <tr>
+      <td align="center">
+        <img src="./assets/figures/chart_evaluation_comparison.png" alt="Evaluation comparison" width="400">
+        <br>
+        <sub>Evaluation comparison</sub>
+      </td>
+      <td align="center">
+        <img src="./assets/figures/chart_greedy_actions.png" alt="Greedy actions" width="400">
+        <br>
+        <sub>Greedy actions</sub>
+      </td>
+    </tr>
+  </table>
+</p>
+
 ## Objective
 
 Build and evaluate a plain DQN agent for `ALE/Breakout-v5`, covering

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 import time
@@ -24,6 +25,7 @@ from src.dqn_atari.checkpoint import (
     load_weights_into_agent,
 )
 from src.dqn_atari.evaluation import (
+    bootstrap_paired_difference_ci,
     build_evaluation_seeds,
     evaluate_policy,
     make_dqn_policy_factory,
@@ -57,12 +59,19 @@ def main() -> None:
     parser.add_argument("--dqn-only", action="store_true")
     parser.add_argument("--record-video", action="store_true",
                         help="Record one median-reward episode per policy as GIF.")
+    parser.add_argument("--eval-id", type=str, default=None,
+                        help="Optional fixed evaluation directory name.")
+    parser.add_argument("--bootstrap-iters", type=int, default=0,
+                        help="Number of paired bootstrap resamples for a "
+                             "descriptive 95%% CI (0 disables).")
     args = parser.parse_args()
 
     if args.random_only and args.dqn_only:
         parser.error("--random-only and --dqn-only are mutually exclusive.")
     if args.episodes <= 0:
         parser.error("--episodes must be a positive integer.")
+    if args.bootstrap_iters < 0:
+        parser.error("--bootstrap-iters must be >= 0.")
     if args.seed is None:
         parser.error(
             "--seed is required for evaluation. Stage 4.0 froze base_seed=1234; "
@@ -95,6 +104,12 @@ def main() -> None:
 
     if "dqn" in policies and args.checkpoint is None:
         parser.error("--checkpoint is required unless --random-only is used.")
+    if args.bootstrap_iters > 0 and (
+        "dqn" not in policies or "random" not in policies
+    ):
+        parser.error(
+            "--bootstrap-iters requires both DQN and Random evaluation."
+        )
 
     gym.register_envs(ale_py)
     env_kwargs = {}
@@ -108,7 +123,9 @@ def main() -> None:
         evaluation_seeds = build_evaluation_seeds(seed, episodes)
     except ValueError as exc:
         parser.error(str(exc))
-    evaluation_id = "eval_" + time.strftime("%Y%m%d_%H%M%S")
+    evaluation_id = (
+        args.eval_id if args.eval_id else ("eval_" + time.strftime("%Y%m%d_%H%M%S"))
+    )
     eval_dir, eval_id = create_experiment_dir(
         resolved["output_dir"], run_id=evaluation_id
     )
@@ -185,6 +202,16 @@ def main() -> None:
         summary["paired_comparison"] = paired_comparison(
             dqn_results, random_results
         )
+        if args.bootstrap_iters > 0:
+            summary["paired_comparison"]["bootstrap_ci"] = (
+                bootstrap_paired_difference_ci(
+                    dqn_results,
+                    random_results,
+                    n_bootstrap=args.bootstrap_iters,
+                    confidence=0.95,
+                    seed=0,
+                )
+            )
 
     if args.record_video:
         stack_size = int(resolved["frame_stack_size"])
@@ -194,6 +221,10 @@ def main() -> None:
         for policy_name in policies:
             results = dqn_results if policy_name == "dqn" else random_results
             selected = select_median_episode(results)
+            median_reward = float(summary[policy_name]["median_reward"])
+            distance_from_median = abs(
+                float(selected["episode_reward"]) - median_reward
+            )
 
             video_env = gym.make(
                 resolved["env_id"], render_mode="rgb_array", **env_kwargs
@@ -220,10 +251,12 @@ def main() -> None:
             save_gif(frames, video_path)
             videos[policy_name] = {
                 "path": str(video_path),
+                "median_reward": median_reward,
                 "selected_episode": int(selected["episode"]),
                 "seed": int(selected["seed"]),
                 "original_episode_reward": float(selected["episode_reward"]),
                 "original_episode_length": int(selected["episode_length"]),
+                "distance_from_median": distance_from_median,
                 "replay_episode_reward": float(replay_result["episode_reward"]),
                 "replay_episode_length": int(replay_result["episode_length"]),
                 "replay_matches_original": (
@@ -232,6 +265,49 @@ def main() -> None:
                 ),
                 "selection_rule": "reward closest to median; tie -> smallest episode",
             }
+            if not videos[policy_name]["replay_matches_original"]:
+                print(
+                    f"WARNING: replay reward mismatch for {policy_name}: "
+                    f"original={videos[policy_name]['original_episode_reward']} "
+                    f"replay={videos[policy_name]['replay_episode_reward']} "
+                    f"seed={videos[policy_name]['seed']}"
+                )
+
+        selection_fields = [
+            "policy",
+            "median_reward",
+            "selected_episode",
+            "seed",
+            "episode_reward",
+            "episode_length",
+            "distance_from_median",
+            "replay_episode_reward",
+            "replay_episode_length",
+            "replay_matches_original",
+            "selection_rule",
+        ]
+        with open(
+            eval_dir / "video_selection.csv", "w", encoding="utf-8", newline=""
+        ) as selection_file:
+            writer = csv.DictWriter(selection_file, fieldnames=selection_fields)
+            writer.writeheader()
+            for policy_name, record in videos.items():
+                writer.writerow(
+                    {
+                        "policy": policy_name,
+                        "median_reward": record["median_reward"],
+                        "selected_episode": record["selected_episode"],
+                        "seed": record["seed"],
+                        "episode_reward": record["original_episode_reward"],
+                        "episode_length": record["original_episode_length"],
+                        "distance_from_median": record["distance_from_median"],
+                        "replay_episode_reward": record["replay_episode_reward"],
+                        "replay_episode_length": record["replay_episode_length"],
+                        "replay_matches_original": record["replay_matches_original"],
+                        "selection_rule": record["selection_rule"],
+                    }
+                )
+            selection_file.flush()
         summary["videos"] = videos
 
     metadata = {

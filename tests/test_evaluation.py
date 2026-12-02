@@ -11,12 +11,14 @@ import torch
 
 from src.dqn_atari.agent import DQNAgent
 from src.dqn_atari.evaluation import (
+    bootstrap_paired_difference_ci,
     build_evaluation_seeds,
     evaluate_policy,
     make_dqn_policy_factory,
     make_random_policy_factory,
     paired_comparison,
     record_episode,
+    reward_distribution,
     select_median_episode,
     summarize_results,
 )
@@ -233,6 +235,89 @@ class StatisticsTests(unittest.TestCase):
         self.assertEqual(paired["mean_difference"], 2.5)
         self.assertEqual(paired["median_difference"], 2.5)
         self.assertAlmostEqual(paired["std_difference"], 0.5)
+
+
+class DistributionAndBootstrapTests(unittest.TestCase):
+    def test_reward_distribution_counts(self):
+        results = [
+            {"episode_reward": 1.0},
+            {"episode_reward": 1.0},
+            {"episode_reward": 2.0},
+        ]
+        dist = reward_distribution(results)
+        self.assertEqual(dist["n_distinct"], 2)
+        self.assertEqual(
+            dist["counts"],
+            [{"reward": 1.0, "count": 2}, {"reward": 2.0, "count": 1}],
+        )
+
+    def test_summary_includes_length_extremes_and_distribution(self):
+        results = [
+            {
+                "policy": "x",
+                "episode": i + 1,
+                "seed": i,
+                "episode_reward": float(1 + (i % 2)),
+                "episode_length": 100 + i,
+                "terminated": False,
+                "truncated": True,
+            }
+            for i in range(4)
+        ]
+        summary = summarize_results(results)
+        self.assertEqual(summary["min_episode_length"], 100)
+        self.assertEqual(summary["max_episode_length"], 103)
+        self.assertEqual(summary["median_episode_length"], 101.5)
+        self.assertEqual(summary["reward_distribution"]["n_distinct"], 2)
+
+    def test_paired_comparison_win_counts(self):
+        dqn = [
+            {"episode": 1, "seed": 10, "episode_reward": 3.0},
+            {"episode": 2, "seed": 11, "episode_reward": 1.0},
+            {"episode": 3, "seed": 12, "episode_reward": 2.0},
+        ]
+        random = [
+            {"episode": 1, "seed": 10, "episode_reward": 1.0},
+            {"episode": 2, "seed": 11, "episode_reward": 1.0},
+            {"episode": 3, "seed": 12, "episode_reward": 2.0},
+        ]
+        paired = paired_comparison(dqn, random)
+        self.assertEqual(paired["seeds"], [10, 11, 12])
+        self.assertEqual(paired["n_pairs"], 3)
+        self.assertEqual(paired["dqn_wins"], 1)
+        self.assertEqual(paired["draws"], 2)
+        self.assertEqual(paired["random_wins"], 0)
+
+    def test_bootstrap_ci_deterministic_and_bounded(self):
+        dqn = [
+            {"seed": 1234 + i, "episode_reward": float(i % 3)}
+            for i in range(20)
+        ]
+        random = [
+            {"seed": 1234 + i, "episode_reward": float(i % 2)}
+            for i in range(20)
+        ]
+        ci1 = bootstrap_paired_difference_ci(
+            dqn, random, n_bootstrap=500, confidence=0.95, seed=0
+        )
+        ci2 = bootstrap_paired_difference_ci(
+            dqn, random, n_bootstrap=500, confidence=0.95, seed=0
+        )
+        self.assertEqual(ci1["ci_low"], ci2["ci_low"])
+        self.assertEqual(ci1["ci_high"], ci2["ci_high"])
+        self.assertLessEqual(ci1["ci_low"], ci1["ci_high"])
+        self.assertEqual(ci1["n_bootstrap"], 500)
+        self.assertEqual(ci1["n_pairs"], 20)
+        self.assertEqual(ci1["confidence"], 0.95)
+        self.assertEqual(ci1["method"], "paired percentile bootstrap")
+
+    def test_bootstrap_ci_rejects_invalid_inputs(self):
+        dqn = [{"seed": 1, "episode_reward": 1.0}]
+        random = [{"seed": 1, "episode_reward": 0.0}]
+        with self.assertRaises(ValueError):
+            bootstrap_paired_difference_ci(dqn, random, n_bootstrap=0)
+        with self.assertRaises(ValueError):
+            bootstrap_paired_difference_ci(dqn, random, confidence=1.0)
 
 
 class SeedHandlingTests(unittest.TestCase):

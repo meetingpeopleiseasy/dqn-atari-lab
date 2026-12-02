@@ -134,6 +134,30 @@ def evaluate_policy(
     return results
 
 
+def reward_distribution(results: List[EpisodeResult]) -> Dict[str, Any]:
+    """Return the frequency of each distinct episode reward.
+
+    The counts are sorted ascending by reward value and kept as a JSON-safe
+    list of ``{"reward": float, "count": int}`` records so the underlying
+    values are preserved.
+    """
+    if not results:
+        raise ValueError("Cannot compute a distribution from empty results.")
+
+    counts: dict[float, int] = {}
+    for result in results:
+        reward = float(result["episode_reward"])
+        counts[reward] = counts.get(reward, 0) + 1
+
+    return {
+        "n_distinct": len(counts),
+        "counts": [
+            {"reward": float(reward), "count": int(count)}
+            for reward, count in sorted(counts.items())
+        ],
+    }
+
+
 def summarize_results(results: List[EpisodeResult]) -> Dict[str, Any]:
     """Compute policy statistics strictly from individual episode records."""
     if not results:
@@ -152,10 +176,30 @@ def summarize_results(results: List[EpisodeResult]) -> Dict[str, Any]:
         "max_reward": float(np.max(rewards)),
         "mean_episode_length": float(np.mean(lengths)),
         "std_episode_length": float(np.std(lengths, ddof=0)),
+        "min_episode_length": int(np.min(lengths)),
+        "max_episode_length": int(np.max(lengths)),
+        "median_episode_length": float(np.median(lengths)),
         "terminated_count": int(sum(1 for r in results if r["terminated"])),
         "truncated_count": int(sum(1 for r in results if r["truncated"])),
         "individual_rewards": rewards,
+        "reward_distribution": reward_distribution(results),
     }
+
+
+def _paired_differences(
+    dqn_results: List[EpisodeResult],
+    random_results: List[EpisodeResult],
+) -> List[float]:
+    """Return per-seed DQN-minus-Random differences after validating pairing."""
+    if len(dqn_results) != len(random_results):
+        raise ValueError("Paired comparison requires equal episode counts.")
+    if [r["seed"] for r in dqn_results] != [r["seed"] for r in random_results]:
+        raise ValueError("Paired comparison requires identical seed lists.")
+
+    return [
+        float(d["episode_reward"]) - float(r["episode_reward"])
+        for d, r in zip(dqn_results, random_results)
+    ]
 
 
 def paired_comparison(
@@ -163,20 +207,61 @@ def paired_comparison(
     random_results: List[EpisodeResult],
 ) -> Dict[str, Any]:
     """Compare DQN and Random rewards aligned by their shared seed order."""
-    if len(dqn_results) != len(random_results):
-        raise ValueError("Paired comparison requires equal episode counts.")
-    if [r["seed"] for r in dqn_results] != [r["seed"] for r in random_results]:
-        raise ValueError("Paired comparison requires identical seed lists.")
+    differences = _paired_differences(dqn_results, random_results)
+    seeds = [int(r["seed"]) for r in dqn_results]
 
-    differences = [
-        float(d["episode_reward"]) - float(r["episode_reward"])
-        for d, r in zip(dqn_results, random_results)
-    ]
     return {
+        "seeds": seeds,
         "per_seed_differences": differences,
         "mean_difference": float(np.mean(differences)),
         "median_difference": float(np.median(differences)),
         "std_difference": float(np.std(differences, ddof=0)),
+        "n_pairs": len(differences),
+        "dqn_wins": int(sum(1 for diff in differences if diff > 0)),
+        "draws": int(sum(1 for diff in differences if diff == 0)),
+        "random_wins": int(sum(1 for diff in differences if diff < 0)),
+    }
+
+
+def bootstrap_paired_difference_ci(
+    dqn_results: List[EpisodeResult],
+    random_results: List[EpisodeResult],
+    n_bootstrap: int = 2000,
+    confidence: float = 0.95,
+    seed: int = 0,
+) -> Dict[str, Any]:
+    """Return a descriptive paired percentile bootstrap interval.
+
+    The per-seed paired differences are resampled with replacement and the
+    2.5th/97.5th percentiles of the resampled means are reported as a 95%
+    interval. With 20 evaluation episodes this is a descriptive interval, not
+    evidence of statistical significance.
+    """
+    if int(n_bootstrap) <= 0:
+        raise ValueError("n_bootstrap must be a positive integer.")
+    if not 0.0 < float(confidence) < 1.0:
+        raise ValueError("confidence must be between 0 and 1 (exclusive).")
+
+    differences = np.asarray(
+        _paired_differences(dqn_results, random_results), dtype=float
+    )
+    n = differences.size
+    rng = np.random.default_rng(int(seed))
+    means = np.empty(int(n_bootstrap), dtype=float)
+    for _ in range(int(n_bootstrap)):
+        indices = rng.integers(0, n, size=n)
+        means[_] = float(np.mean(differences[indices]))
+
+    alpha = 1.0 - float(confidence)
+    return {
+        "method": "paired percentile bootstrap",
+        "n_bootstrap": int(n_bootstrap),
+        "confidence": float(confidence),
+        "seed": int(seed),
+        "n_pairs": int(n),
+        "mean_difference": float(np.mean(differences)),
+        "ci_low": float(np.percentile(means, 100.0 * alpha / 2.0)),
+        "ci_high": float(np.percentile(means, 100.0 * (1.0 - alpha / 2.0))),
     }
 
 
