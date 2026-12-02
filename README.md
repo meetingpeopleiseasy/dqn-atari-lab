@@ -82,12 +82,10 @@ $$
 
 $$
 a_t =
-\left\{
-\begin{array}{ll}
-\text{random action} & \text{with probability } \varepsilon_t \\
-\arg\max_a Q_\theta(s_t, a) & \text{otherwise}
-\end{array}
-\right.
+\begin{cases}
+\text{random action}, & \text{with probability } \varepsilon_t \\
+\arg\max_a Q_\theta(s_t, a), & \text{otherwise}
+\end{cases}
 $$
 
 > **Note:** Double DQN, Dueling DQN, and Prioritized Replay are **not** implemented.
