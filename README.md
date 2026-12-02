@@ -29,24 +29,24 @@ evaluation was not completed.
   <table>
     <tr>
       <td align="center">
-        <img src="./assets/chart_training_mean.png" alt="Training mean reward" width="400">
+        <img src="./assets/figures/chart_training_mean.png" alt="Training mean reward" width="400">
         <br>
         <sub>Training mean reward</sub>
       </td>
       <td align="center">
-        <img src="./assets/chart_rolling_mean.png" alt="Rolling mean reward" width="400">
+        <img src="./assets/figures/chart_rolling_mean.png" alt="Rolling mean reward" width="400">
         <br>
         <sub>Rolling mean reward</sub>
       </td>
     </tr>
     <tr>
       <td align="center">
-        <img src="./assets/chart_evaluation_comparison.png" alt="Evaluation comparison" width="400">
+        <img src="./assets/figures/chart_evaluation_comparison.png" alt="Evaluation comparison" width="400">
         <br>
         <sub>Evaluation comparison</sub>
       </td>
       <td align="center">
-        <img src="./assets/chart_greedy_actions.png" alt="Greedy actions" width="400">
+        <img src="./assets/figures/chart_greedy_actions.png" alt="Greedy actions" width="400">
         <br>
         <sub>Greedy actions</sub>
       </td>
